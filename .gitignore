@@ -36,9 +36,14 @@
 !/checks/screen.gd
 !/checks/rules.gd
 !/checks/pack_local.gd
+!/checks/balance.gd
+!/checks/campus.gd
+!/checks/motion.gd
 /docs/*
 !/docs/arena.png
 !/docs/select.png
+!/docs/stairs.png
+!/docs/classroom.png
 /art/*
 !/art/audio/
 /art/audio/*

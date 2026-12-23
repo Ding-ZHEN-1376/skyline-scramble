@@ -16,6 +16,7 @@ const NAMES = Roster.NAMES
 const TINT = Roster.TINT
 
 var _layer: Control
+var local_roster:=false
 var _cn: SystemFont
 var _en: SystemFont
 var _num: SystemFont
@@ -361,7 +362,7 @@ func _back_button() -> void:
 func _ticker() -> void:
 	_plate(-90,828,628,88,INK,22)
 	_star(Vector2(95,864),15,LIME)
-	_text("晴樱学园  /  天台",127,863,22,WHITE)
+	_text("晴樱学园  /  双层乱斗",127,863,22,WHITE)
 	for i in range(4): _plate(420 + i*20,850,19,26,MINT if i == int(_time*3)%4 else Color("35496c"),9)
 
 func _backdrop() -> void:
@@ -440,7 +441,7 @@ func _menu() -> void:
 			_text("制作名单",1352,65,22)
 		"mode":
 			_title("选择模式","GAME MODE")
-			_button("versus","人机乱斗",92,311,497,116,true,"自由混战，最后留在天台的人获胜")
+			_button("versus","人机乱斗",92,311,497,116,true,"双层追逐，最后留在校舍的人获胜")
 			_button("practice","木桩训练",75,462,497,116,false,"练习连招、飞踢与抓举投掷")
 			_button("lock","玩家对战",58,613,497,116,false,"在线联机暂未开放")
 		"setup":
@@ -487,8 +488,8 @@ func _loading() -> void:
 	_emblem(_who,1440,425,5.6,INK)
 	_plate(149,236,319,55,LIME,11)
 	_text("木桩训练" if _training else "人机乱斗   /   %d AI"%_bots,309,263,27,INK,_cn,1)
-	_text("晴樱学园 · 天台",142,374,91,PAPER,_cn,0,2,PAPER)
-	_text("R   重置木桩，继续练习连招" if _training else "E   抓起对手或道具，再按一次投掷",158,509,31,WHITE)
+	_text("晴樱学园 · 双层校舍",142,374,91,PAPER,_cn,0,2,PAPER)
+	_text("R   重置木桩，继续练习连招" if _training else "走近菱形徽章获得强化，击破护栏后再投出对手",158,509,31,WHITE)
 	_plate(151,611,838,28,DARK,6,2,0,WHITE)
 	if _fill > .01: _plate(156,615,828*_fill,20,LIME,5)
 	_text("LOADING" + ".".repeat(int(_time*5)%4),153,675,23,MINT,_en)
@@ -503,7 +504,7 @@ func _credits() -> void:
 	_plate(267,116,382,81,MINT,20,4,5)
 	_text("制作名单",458,154,46,INK,_cn,1,1)
 	_text("CREDITS",1260,159,24,MUTED,_en,2)
-	_text("公开版  /  程序生成的拳击机器人",355,250,27)
+	_text("本机版  /  十人角色技术演示" if local_roster else "公开版  /  程序生成的拳击机器人",355,250,27)
 	_text("下列本机模型未获游戏发行授权",1255,250,23,MUTED,_cn,2)
 	_line(Vector2(350,292),Vector2(1250,292),Color("d8d2c1"),3)
 	for i in range(3):
@@ -527,7 +528,7 @@ func _help() -> void:
 	_text("CONTROLS",1247,168,24,MUTED,_en,2)
 	var pairs := [
 		["W A S D","移动"],["移动鼠标","转动视角"],["鼠标滚轮","缩放镜头"],["空格","跳跃"],["Shift","冲撞"],["Esc","暂停 / 返回"],
-		["鼠标左键","连续出拳"],["鼠标右键","踢击 / 空中飞踢"],["E","抓举对手或道具"],["再按 E","投掷"],["R","重置木桩（训练）"],["F11","切换全屏"]]
+		["鼠标左键","连续出拳"],["鼠标右键","踢击 / 空中飞踢"],["E","抓举对手或道具"],["举起后","E 投掷 / 右键摔地"],["R","重置木桩（训练）"],["F11","切换全屏"]]
 	for i in pairs.size():
 		var x := 354 if i < 6 else 823
 		var y := 238 + (i%6)*67
@@ -559,7 +560,7 @@ func _results() -> void:
 	_plate(281,188,1038,568,PAPER,61,6,11)
 	_plate(414,119,772,158,LIME if won else MINT,31,6,9)
 	_icon("crown" if won else "dash",545,195,88,INK)
-	_text("天台冠军！" if won else "本局结束",841,192,78,INK,_cn,1,3)
+	_text("校园冠军！" if won else "本局结束",841,192,78,INK,_cn,1,3)
 	_star(Vector2(1189,98),44,LIME,4,.11,4)
 	_star(Vector2(1240,149),23,PINK,4,-.11,3)
 	_fighter_text(_who,800,343,690,39,INK,1)
@@ -577,6 +578,62 @@ func _meter(y: float, label: String, ratio: float, color: Color) -> void:
 	_plate(120,y,222,15,Color("405174"),4)
 	if ratio > .024: _plate(120,y,222 * clampf(ratio,0,1),15,color,4)
 	for i in range(1,5): _plate(120+44*i,y,6,15,INK,4)
+
+func _radar(sim) -> void:
+	var player=sim.bodies[0]
+	var level=sim.Campus.deck(player.base)
+	var scale=6.4
+	var mid=Vector2(165,698)
+	var map_rect=Rect2(mid-Vector2(16,12)*scale,Vector2(32,24)*scale)
+	var floor_title="天台" if level==0 else "教学楼"
+	if sim.Campus.ramp(player.p):floor_title="楼梯"
+	_plate(45,575,240,216,Color("14213eec"),5,3,4)
+	_text(floor_title,64,598,22,PAPER)
+	var others=0
+	for i in range(1,sim.fighters):
+		var b=sim.bodies[i]
+		if b.active and sim.Campus.deck(b.base)!=level:others+=1
+	_text(("木桩" if _training else "对手")+"在另层  "+str(others),268,598,16,MINT,_cn,2)
+	_layer.draw_rect(map_rect,Color("34556e"))
+	for sign_x in [-1,1]:
+		var p=mid+Vector2(sign_x*12.5,0)*scale
+		_layer.draw_rect(Rect2(p-Vector2(10,32),Vector2(20,64)),Color("269e9c"))
+		for y in range(-19,24,13):
+			var s=1 if level==1 else -1
+			_layer.draw_polyline([p+Vector2(-6,y-3*s),p+Vector2(0,y+3*s),p+Vector2(6,y-3*s)],WHITE,2,true)
+	for i in sim.board.blocks.size():
+		var obj=sim.board.blocks[i]
+		if obj.level!=level or obj.kind=="stair" or sim.broken.has(i):continue
+		var rect:Rect2=obj.rect
+		_layer.draw_rect(Rect2(mid+rect.position*scale,rect.size*scale).grow(.7),PINK if obj.kind=="bin" else Color("98afbf"))
+	for n in range(level*28,(level+1)*28):
+		var panel=sim.board.panels[n]
+		var p=mid+Vector2(panel.center.x,panel.center.z)*scale
+		var off=Vector2(panel.normal.z,panel.normal.x)*scale*1.9
+		var hp=sim.rail_hp[n]
+		_line(p-off,p+off,PINK if hp<=0 else (LIME if hp<1 else WHITE),4 if hp<=0 else 2)
+	for item in sim.drops:
+		if item.timer>0 or sim.Campus.deck(item.p.y)!=level:continue
+		var p=mid+Vector2(item.p.x,item.p.z)*scale
+		_poly([p+Vector2(0,-5),p+Vector2(5,0),p+Vector2(0,5),p-Vector2(5,0)],sim.COLORS[item.kind])
+	for i in range(1,sim.fighters):
+		var b=sim.bodies[i]
+		if not b.active or sim.Campus.deck(b.base)!=level:continue
+		if not b.dummy and sim.time<sim.B.PRESSURE_AT and not sim.board.clear(player.p,b.p,player.base,sim.broken):continue
+		var pos=mid+Vector2(b.p.x,b.p.z)*scale
+		_layer.draw_circle(pos,6,INK)
+		_layer.draw_circle(pos,4,PINK if not b.dummy else PAPER)
+	var pos=mid+Vector2(player.p.x,player.p.z)*scale
+	var face=Vector2(player.look.x,player.look.z)
+	var flank=face.orthogonal()
+	_layer.draw_circle(pos,8,INK)
+	_poly([pos+face*12,pos-face*6+flank*6,pos-face*6-flank*6],LIME)
+	if player.buff_time>0:
+		var color=sim.COLORS[player.buff]
+		_plate(35,175,235,49,color,9,3,4)
+		_text(sim.BOOSTS[player.buff]+"   "+str(ceili(player.buff_time))+" 秒",149,199,23,INK,_cn,1)
+	if sim.training and sim.time<8:
+		_text("菱形徽章   速 / 力 / 盾",48,548,19,WHITE,_cn,0,5)
 
 func _hud() -> void:
 	if _data.is_empty(): return
@@ -617,15 +674,16 @@ func _hud() -> void:
 			_emblem(id,1375,y+19,.72,TINT[id])
 			_fighter_text(id,1403,y+18,145,19,WHITE)
 			j += 1
+	if _data.has("round"):_radar(_data.round)
 	var hint := str(_data.get("hint",""))
 	if hint != "":
 		var width := _cn.get_string_size(hint,HORIZONTAL_ALIGNMENT_LEFT,-1,27).x + 93
-		_plate(800-width*.5,675,width,60,LIME,13,4,4)
-		_text(hint,800,705,27,INK,_cn,1)
+		_plate(800-width*.5,733,width,55,LIME,13,4,4)
+		_text(hint,800,760,26,INK,_cn,1)
 	var banner := str(_data.get("banner",""))
 	if banner != "":
 		_text(banner,800,345,97,LIME,_cn,1,12)
-	var keys := [["左键","连拳"],["右键","踢击"],["E","抓举 / 投掷"],["Shift","冲撞"],["空格","跳跃"]]
+	var keys := [["左键","连拳"],["右键","踢击 / 摔地"],["E","抓举 / 投掷"],["Shift","冲撞"],["空格","跳跃"]]
 	if _training: keys.append(["R","重置木桩"])
 	keys.append(["Esc","暂停"])
 	var total := 0.0

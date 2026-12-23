@@ -39,7 +39,8 @@ var panels := []
 var root_offset := Vector3.ZERO
 var hips_offset := Vector3.ZERO
 var materials := {}
-var supported := true
+var support_height := 0.0
+var bin_bounds := Vector4.ZERO
 static var recent: Array[PackedScene] = []
 
 static func skin_path(id: int) -> String:
@@ -95,6 +96,8 @@ func setup(id: int) -> bool:
 			if not materials.has(tex):
 				var mat := ShaderMaterial.new()
 				mat.shader = SKIN
+				mat.set_shader_parameter("support_height",support_height)
+				mat.set_shader_parameter("bin_bounds",bin_bounds)
 				mat.set_shader_parameter("albedo_tex",tex)
 				mat.set_shader_parameter("is_face",part.name == &"Head" or tex.resource_path.contains("Face"))
 				mat.set_shader_parameter("cutout",original.transparency!=BaseMaterial3D.TRANSPARENCY_DISABLED)
@@ -145,13 +148,21 @@ func setup(id: int) -> bool:
 			fingers.append(link+[1 if origin.x<0 else -1])
 	return true
 
-func apply_pose(joints: Dictionary,action: String) -> void:
+func apply_pose(joints: Dictionary,action: String,floor_y: float = 0.0) -> void:
 	var local_space := get_parent_node_3d().global_basis.inverse()
-	var standing := get_parent_node_3d().global_position.y > -0.03
-	if supported != standing:
-		supported = standing
+	# Each instance owns its shader materials, even for two identical fighters.
+	# Pass a finite height well below the map on falls, never infinity to the GPU.
+	var anchor := get_parent_node_3d().global_position
+	var ground := floor_y if is_finite(floor_y) and anchor.y >= floor_y-0.03 else -1000.0
+	if support_height != ground:
+		support_height = ground
 		for mat in materials.values():
-			mat.set_shader_parameter("support",supported)
+			mat.set_shader_parameter("support_height",support_height)
+	var bounds := Vector4(anchor.x,anchor.y,anchor.z,0.47) if action=="bin" else Vector4.ZERO
+	if bin_bounds != bounds:
+		bin_bounds = bounds
+		for mat in materials.values():
+			mat.set_shader_parameter("bin_bounds",bin_bounds)
 	var delta := {"": Quaternion.IDENTITY}
 	for binding in bones:
 		var driver: Node3D = joints[binding[0]]
@@ -167,7 +178,7 @@ func apply_pose(joints: Dictionary,action: String) -> void:
 		if blink>=0:
 			face.set_blend_shape_value(blink,1.0 - joints["Eyes"].scale.y)
 		if smile>=0:
-			face.set_blend_shape_value(smile,0.88 if action=="win" else smile_idle)
+			face.set_blend_shape_value(smile,0.88 if action in ["win","boost"] else smile_idle)
 	for link in strands:
 		var swing: Quaternion = Quaternion.IDENTITY.slerp(joints[link[3]].quaternion,0.72)
 		rig.set_bone_pose_rotation(link[0],(link[1]*swing*link[2]).normalized())
@@ -188,7 +199,7 @@ func apply_pose(joints: Dictionary,action: String) -> void:
 			pitch = front*(0.59+bias*0.40) + back*(0.86-bias*0.31)
 		var swing := Quaternion(Vector3.RIGHT,pitch)
 		rig.set_bone_pose_rotation(link[0],(link[1]*swing*link[2]).normalized())
-	var grip := 1.02 if action in ["punch","kick","dash","run","carry"] else 0.27
+	var grip := 1.02 if action in ["punch","kick","dash","run","carry","climb","boost"] else 0.27
 	for link in fingers:
 		var curl := Quaternion(Vector3.BACK,link[3]*grip)
 		rig.set_bone_pose_rotation(link[0],(link[1]*curl*link[2]).normalized())

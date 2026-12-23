@@ -29,7 +29,7 @@ void fragment() {
 	float aa = max(0.001, 0.54 * length(fwidth(p)));
 	float radius = length(p);
 	float angle = atan(p.x, p.y + 0.000001);
-	float edge = -rounded_rect(p, vec2(10.0, 8.0), 2.);
+	float edge = min(16.-q.x,12.-q.y);
 	vec3 cream = vec3(1., 0.976, 0.878);
 	vec3 teal = vec3(0.202, 0.56, 0.617);
 	vec3 coral = vec3(0.99, 0.522, 0.405);
@@ -42,6 +42,9 @@ void fragment() {
 	col += 0.017 * (hash(floor(p * 0.5)) - 0.5);
 	col += 0.024 * grit * (1.0 - smoothstep(0.004, 0.040, aa));
 	col -= 0.042 * inside(min(seams.x, seams.y) - 0.011, aa);
+	float lane = rounded_rect(p, vec2(10., 7.86), 1.72);
+	col = mix(col, vec3(.35,.564,.694), .83 * inside(-lane, aa));
+	col = mix(col, cream, .64 * inside(abs(lane)-.051, aa));
 	// End zones and arcs.
 	float zone = length(vec2(q.x - 9.32, p.y)) - 3.48;
 	col = mix(col, teal, 0.34 * inside(zone, aa));
@@ -67,6 +70,16 @@ void fragment() {
 	vec3 pink = mix(vec3(1., 0.71, 0.679), cream, smoothstep(0.50, 1.72, radius));
 	col = mix(col, pink, 0.90 * inside(petal, aa));
 	col = mix(col, butter, inside(radius - 0.252, aa));
+	// Painted stairwell exclusion bands and the two colour-coded landings.
+	float hole = max(abs(q.x-12.5)-1.7, q.y-5.);
+	float stripe = abs(fract((p.x+p.y)*1.35)-.5)-.237;
+	col = mix(col, vec3(.148,.308,.402), inside(hole-.49, aa));
+	col = mix(col, butter, inside(max(stripe,hole-.4), aa));
+	float pad = rounded_rect(vec2(q.x - 12.5,p.y - 6.58),vec2(1.70,1.58),.28);
+	col = mix(col,p.x<0.?teal:coral*.92,.93*inside(pad,aa));
+	col = mix(col,cream,inside(abs(pad)-.049,aa));
+	float arrow = max(abs(p.y-5.55-abs(q.x-12.5)*.51)-.11,abs(q.x-12.5)-.71);
+	col = mix(col,cream,inside(arrow,aa));
 	// Perimeter doubles as a ring-out warning when the camera is close.
 	col = mix(col, teal, inside(edge - 0.715, aa));
 	col = mix(col, cream, inside(abs(edge - 0.622) - 0.024, aa));

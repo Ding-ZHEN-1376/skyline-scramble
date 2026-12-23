@@ -45,10 +45,13 @@ func _init():
 		var endtime=0.0
 		var ok=0
 		var wins=0
+		var longest=0.0
 		for k in 18:
 			r=Round.new(k%10,num,271+k)
 			check(r.living().size()==num+1,"roster")
-			for i in 7200:
+			# Use the same observation window as the moving-player test.
+			# The school has twice the floors and five-hit rail sections.
+			for i in 180*60:
 				if i%35==0:r.request("kick")
 				r.tick(STEP)
 				if r.finished:break
@@ -56,7 +59,8 @@ func _init():
 				ok+=1
 				if r.rank==1:wins+=1
 			endtime+=r.time
-		print("AI ",num,": finished ",ok,"/18, mean ",snapped(endtime/18,0.1)," sec, fixed kicker wins ",wins)
-		check(ok>=17,"round stuck")
+			longest=maxf(longest,r.time)
+		print("AI ",num,": finished ",ok,"/18, mean ",snapped(endtime/18,0.1)," sec, longest ",snapped(longest,0.1)," sec, fixed kicker wins ",wins)
+		check(ok==18,"round stuck")
 	print("RULES_PASS" if bad==0 else "RULES_FAILED")
 	quit(bad)

@@ -21,6 +21,7 @@ var sim
 var display
 var cam_angle=0.0
 var cam_height=0.54
+var stair_lift=0.0
 var zoom=9.2
 var target=Vector3.ZERO
 var elapsed=0.0
@@ -65,6 +66,7 @@ func _ready():
 	effects.cam=camera
 	add_child(sound)
 	add_child(ui)
+	ui.local_roster=pack_mounted or ResourceLoader.exists(Avatar.skin_path(0))
 	ui.command.connect(_command)
 	_home()
 	if options.has("--audit"):
@@ -106,7 +108,16 @@ func _audit():
 	for i in 28:await get_tree().physics_frame
 	await _audit_frame("fight")
 	report.append("MATCH "+str(display.actors.size()))
-	if court_ok and ready_count==UI.NAMES.size() and display.actors.size()==9 and sim.time>0:report.append("AUDIT_PASS")
+	var me=sim.bodies[0]
+	me.p=Vector3(0,-5,5)
+	me.base=-5.0
+	target=Vector3(0,-4,3.53)
+	display.update(sim,0)
+	_battle_view(0)
+	await _audit_frame("school")
+	var school_ok=not arena.get_node("Court").visible and display.actors[0].visible and sim.rail_hp.size()==56
+	report.append("SCHOOL "+str(school_ok))
+	if court_ok and school_ok and ready_count==UI.NAMES.size() and display.actors.size()==sim.bodies.size() and sim.time>0:report.append("AUDIT_PASS")
 	var file=FileAccess.open(OS.get_executable_path().get_base_dir().path_join("checks/build-test.log"),FileAccess.WRITE)
 	if file:
 		file.store_string("\n".join(report))
@@ -173,6 +184,7 @@ func _home():
 	sound.music("home")
 	preview.visible=true
 	_preview(selected)
+	arena.sync_campus(Vector3.ZERO,camera.position,[],{})
 	ui.home(selected,ai_count)
 
 func _begin(n):
@@ -198,6 +210,7 @@ func _begin(n):
 	impact=0
 	cam_angle=1.08 if training else 0.0
 	cam_height=0.37 if training else 0.56
+	stair_lift=0.0
 	zoom=6.65 if training else 9.6
 	target=Vector3(0,1.04,1.6) if training else Vector3(0,0.94,sim.bodies[0].p.z-1.65)
 	_battle_view(0.0)
@@ -273,7 +286,7 @@ func _input(e):
 	if countdown>0 or delay>0:return
 	if e is InputEventMouseButton and e.pressed:
 		match e.button_index:
-			MOUSE_BUTTON_RIGHT:sim.request("kick")
+			MOUSE_BUTTON_RIGHT:sim.request("slam" if sim.bodies[0].carry>=0 else "kick")
 			MOUSE_BUTTON_LEFT:sim.request("punch")
 			MOUSE_BUTTON_WHEEL_UP:zoom=maxf(5.3,zoom-0.7)
 			MOUSE_BUTTON_WHEEL_DOWN:zoom=minf(15,zoom+0.7)
@@ -335,8 +348,10 @@ func _physics_process(dt):
 			var kind=event[0]
 			if kind=="out" and sim.bodies[event[1]].prop:continue
 			effects.push(event)
-			sound.play(kind)
-			if (event[1]==0 or event[4]==0) and kind in ["hit","heavy","throw","out"]:
+			var cues={"boost":"go","break":"out","desk":"heavy","bin":"grab","slam":"heavy","blast":"heavy","bonk":"heavy","rail":"hit"}
+			if kind=="out" or absf(sim.bodies[0].base-sim.bodies[event[1]].base)<2.6:
+				sound.play(cues.get(kind,kind))
+			if (event[1]==0 or event[4]==0) and kind in ["hit","heavy","throw","out","slam","bonk","bin","blast","break","desk"]:
 				impact=0.03 if kind=="hit" else 0.052
 				shake=0.057 if kind=="hit" else 0.145
 		display.update(sim,dt)
@@ -351,23 +366,27 @@ func _battle_view(dt):
 	camera.fov=53
 	var look=Vector3.FORWARD.rotated(Vector3.UP,cam_angle)
 	var me=sim.bodies[0]
-	var dest=me.p*Vector3(1,0,1)+Vector3.UP*(0.94+clampf(me.p.y*0.33,0,0.9))+look*1.47
+	var dest=me.p*Vector3(1,0,1)+Vector3.UP*(me.base+0.94+clampf((me.p.y-me.base)*0.33,0,0.9))+look*1.47
 	if training:
 		var dummy=sim.bodies[1]
 		var lead=(dummy.p-me.p)*Vector3(1,0,1)
-		if dummy.active and dummy.holder<0 and lead.length()<5.0:
-			dest=me.p*Vector3(1,0,1)+lead*0.5+Vector3.UP*(1.04+clampf(me.p.y*0.35,0,0.75))
+		if absf(dummy.base-me.base)<1.0 and dummy.active and dummy.holder<0 and lead.length()<5.0:
+			dest=me.p*Vector3(1,0,1)+lead*0.5+Vector3.UP*(me.base+1.04+clampf((me.p.y-me.base)*0.35,0,0.75))
 		elif me.carry>=0:
 			dest+=Vector3.UP*0.46
 	if not me.fall:target=target.lerp(dest,1-exp(-dt*12))
 	shake=move_toward(shake,0,dt*0.91)
 	var jitter=Vector3(sin(sim.time*143),cos(sim.time*211),0)*shake
-	camera.position=target-look*zoom*cos(cam_height)+Vector3.UP*zoom*sin(cam_height)+jitter
+	var at_stairs=absf(absf(me.p.x)-12.5)<1.9 and absf(me.p.z)<6.5
+	stair_lift=move_toward(stair_lift,1.0 if at_stairs else 0.0,dt*5)
+	var pitch=lerpf(cam_height,maxf(cam_height,0.56),stair_lift)
+	camera.position=target-look*zoom*cos(pitch)+Vector3.UP*zoom*sin(pitch)+jitter
 	camera.look_at(target+jitter*0.23)
+	arena.sync_campus(me.walking_plane(),camera.position,sim.rail_hp,sim.broken)
 
 func _info():
 	var player=sim.bodies[0]
 	var label=""
 	if countdown>0:label=str(ceili(countdown/0.7))
 	elif not training and sim.time<0.48:label="开打！"
-	ui.hud({"alive":sim.living(),"player":selected,"seconds":int(sim.time),"kos":sim.kos,"stun":player.stun,"dash":1-player.cd/2.1,"hint":sim.hint() if countdown<=0 else "","combo":sim.combo,"hits":sim.hits,"power":sim.power,"banner":label})
+	ui.hud({"round":sim,"alive":sim.living(),"player":selected,"seconds":int(sim.time),"kos":sim.kos,"stun":player.stun,"dash":1-player.cd/2.1,"hint":sim.hint() if countdown<=0 else "","combo":sim.combo,"hits":sim.hits,"power":sim.power,"banner":label})

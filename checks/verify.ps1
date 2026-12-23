@@ -12,6 +12,9 @@ function Invoke-SkylineCheck([string]$label,[string[]]$options) {
     }
 }
 Invoke-SkylineCheck 'import' @('--headless','--editor','--import','--quit')
+Invoke-SkylineCheck 'campus' @('--headless','-s','../checks/campus.gd')
+Invoke-SkylineCheck 'balance' @('--headless','-s','../checks/balance.gd','--','--paths','--matches')
+Invoke-SkylineCheck 'motion' @('--headless','-s','../checks/motion.gd')
 Invoke-SkylineCheck 'rules' @('--headless','-s','../checks/rules.gd')
 if ($Render) {
     Invoke-SkylineCheck 'screen' @('--audio-driver','Dummy','--resolution','1280x720','--fixed-fps','60','-s','../checks/screen.gd','--','--check')

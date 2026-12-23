@@ -3,18 +3,27 @@ render_mode unshaded, cull_disabled;
 
 uniform sampler2D albedo_tex : source_color, filter_linear_mipmap_anisotropic;
 uniform bool is_face = false;
-uniform bool support = true;
+uniform float support_height = 0.0;
+uniform vec4 bin_bounds = vec4(0.0);
 uniform bool cutout = false;
 
 void vertex() {
-    // Keep the trailing edge of long gowns and hair above the level arena.
-    // The controller disables support once the actor falls off the roof.
-    if (support) {
-        vec3 world = (MODEL_MATRIX * vec4(VERTEX,1.0)).xyz;
-        if (world.y < 0.035) {
-            float delta = 0.035 - world.y;
-            float above = 0.033 / (1.0 + delta / 0.033) + 0.002;
-            VERTEX += inverse(mat3(MODEL_MATRIX)) * vec3(0.0,above-world.y,0.0);
+    // Ease trailing fabric and hair against this actor's current floor.
+    vec3 world = (MODEL_MATRIX * vec4(VERTEX,1.0)).xyz;
+    float height = world.y - support_height;
+    if (height < 0.035) {
+        float delta = 0.035 - height;
+        float above = 0.033 / (1.0 + delta / 0.033) + 0.002;
+        VERTEX += inverse(mat3(MODEL_MATRIX)) * vec3(0.0,above-height,0.0);
+    }
+    // Tuck wide skirts and long hair inside the bin, releasing them over its rim.
+    if (bin_bounds.w > 0.0 && world.y < bin_bounds.y + 1.26) {
+        vec2 radial = world.xz - bin_bounds.xz;
+        float radius = length(radial);
+        if (radius > bin_bounds.w) {
+            float weight = 1.0 - smoothstep(1.0,1.26,world.y - bin_bounds.y);
+            vec2 tuck = radial * (bin_bounds.w / radius - 1.0) * weight;
+            VERTEX += inverse(mat3(MODEL_MATRIX)) * vec3(tuck.x,0.0,tuck.y);
         }
     }
 }

@@ -92,7 +92,9 @@ func run():
 	await press(KEY_ESCAPE)
 	expect(game.mode=="battle","resume")
 	for i in range(1,5):
-		game.sim.bodies[i].p=Vector3(10.85,0,i)
+		game.sim.bodies[i].p=Vector3(16.2,0,i)
+		game.sim.bodies[i].base=0.0
+		game.sim.rail_hp[game.sim.board.panel_id(game.sim.bodies[i].p,0,Vector3.RIGHT)]=0.0
 		game.sim.bodies[i].last=0
 		game.sim.bodies[i].credit=3
 	await until("results",110)
@@ -101,7 +103,8 @@ func run():
 	await click(500,645)
 	await until("battle",450)
 	game.countdown=0
-	game.sim.bodies[0].p=Vector3(11,0,0)
+	game.sim.bodies[0].p=Vector3(16.2,0,0)
+	game.sim.rail_hp[game.sim.board.panel_id(game.sim.bodies[0].p,0,Vector3.RIGHT)]=0.0
 	await until("results",110)
 	expect(game.sim.rank==5,"loss")
 	await picture("10_loss")
@@ -141,6 +144,49 @@ func run():
 	await press(KEY_SHIFT)
 	await frames(15)
 	expect(game.sim.bodies[0].cd>0,"dash")
+	await press(KEY_R)
+	await press(KEY_E)
+	await frames(28)
+	await click_slam()
+	await frames(18)
+	expect(game.sim.bodies[1].action=="down","slam from carry")
+	await picture("16_slam")
+	await press(KEY_R)
+	var me=game.sim.bodies[0]
+	me.p=Vector3(12.5,0,6.5)
+	game.cam_angle=0
+	game.cam_height=0.59
+	game.zoom=8.1
+	await frames(42)
+	await picture("17_stairs")
+	me.p=Vector3(12.5,-2.5,0)
+	me.base=-2.5
+	await frames(29)
+	await picture("18_landing")
+	me.p=Vector3(0,-5,5.2)
+	me.base=-5.0
+	await frames(34)
+	await picture("19_corridor")
+	me.p=Vector3(-5.9,-5,6.15)
+	game.cam_angle=-0.38
+	await frames(35)
+	await picture("20_classroom")
+	me.p=Vector3(6,-5,0)
+	await frames(31)
+	expect(me.boost(2),"collect shield")
+	await picture("21_shield")
+	await press(KEY_R)
+	game.cam_angle=0
+	game.zoom=7.3
+	game.sim.bodies[0].p=Vector3(2.7,0,-4.2)
+	game.sim.bodies[1].p=Vector3(2.7,0,-5.8)
+	await press(KEY_E)
+	await frames(28)
+	await press(KEY_E)
+	await frames(37)
+	expect(game.sim.bodies[1].action=="bin","throw into bin")
+	await picture("22_bin")
+	await press(KEY_R)
 	await press(KEY_ESCAPE)
 	await click(801,692)
 	expect(game.mode=="home","return")
@@ -148,3 +194,12 @@ func run():
 	game.sound.shutdown()
 	await frames(12)
 	quit(failures)
+
+func click_slam():
+	for state in [true,false]:
+		var e=InputEventMouseButton.new()
+		e.position=Vector2(620,411)
+		e.pressed=state
+		e.button_index=MOUSE_BUTTON_RIGHT
+		root.push_input(e,true)
+		await frames(2)

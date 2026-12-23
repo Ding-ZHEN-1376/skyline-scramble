@@ -31,7 +31,7 @@ func trace(display):
 	# Follow the actual wrist or ankle during the active part of an attack.
 	for i in sim.fighters:
 		var b=sim.bodies[i]
-		if b.dummy or not b.active or b.fall:continue
+		if b.dummy or not b.active or b.fall or not display.actors[i].visible:continue
 		var actor=display.actors[i].get_child(0)
 		var anchor=""
 		if b.action=="punch" and b.age<=0.195:
@@ -49,10 +49,10 @@ func push(evt):
 	var kind=evt[0]
 	var b=sim.bodies[evt[1]]
 	if kind=="out" and b.prop:return
-	if kind=="swing":return
+	if kind=="swing" or absf(sim.bodies[0].base-b.base)>2.4:return
 	var at=evt[2]
-	if kind in ["hit","heavy","out","grab","throw"] and not b.prop:at+=Vector3.UP*0.95
-	var span=0.66 if kind=="out" else (0.39 if kind in ["heavy","throw"] else 0.245)
+	if kind in ["hit","heavy","out","grab","throw","bin","bonk","boost"] and not b.prop:at+=Vector3.UP*0.95
+	var span=0.66 if kind=="out" else (0.39 if kind in ["heavy","throw","desk","bin","boost","blast","break","slam","bonk","rail"] else 0.245)
 	bursts.append({"kind":kind,"at":at,"span":span,"age":0.0,"index":b.idx})
 
 func _label(txt:String,p:Vector2,sz:int,col:Color,w:=5):
@@ -84,18 +84,25 @@ func _draw():
 	if player.active and player.carry>=0:
 		var prop=sim.bodies[player.carry].prop
 		var origin=player.p+player.look*0.78+Vector3.UP*(1.64 if prop else 1.08)
-		var velocity=player.look*(16.5 if prop else 11.2)+Vector3.UP*(2.1 if prop else 5.2)
+		var velocity=sim.launch_velocity(player,sim.bodies[player.carry])
+		var prev=player.p
+		var base=player.base
 		for i in range(1,18):
 			var t=i*0.04
 			var world=origin+velocity*t-Vector3.UP*11.5*t*t
-			if world.y<0:break
+			base=sim.Campus.floor_at(world,base)
+			if world.y<base:break
+			if not sim.board.clear(prev,world,base,sim.broken,0.33):break
+			if sim.edge(world)>-0.36 and sim.rail_hp[sim.board.panel_id(world,base,sim._edge_dir(world))]>0:break
+			prev=world
 			var p=cam.unproject_position(world)
 			draw_circle(p,5,INK)
 			draw_circle(p,3.25,SUN)
 	var used=[]
 	for i in sim.fighters:
 		var b=sim.bodies[i]
-		if not b.active or b.fall or b.dummy:continue
+		if not b.active or b.fall or b.dummy or absf(player.base-b.base)>2.35:continue
+		if i>0 and not sim.board.clear(player.p,b.p,player.base,sim.broken,0.01):continue
 		var top=b.p+Vector3.UP*(2.3 if b.action!="down" else 1.14)
 		if b.carry>=0:top.y+=0.83
 		if b.holder>=0:top.y-=1.53
@@ -129,8 +136,9 @@ func _draw():
 		var t=fx.age/fx.span
 		var at=cam.unproject_position(fx.at)
 		var fade=1.0-t
-		if fx.kind in ["heavy","hit","throw","grab","out"]:
-			var r=(95 if fx.kind in ["heavy","out"] else 60)*(1-pow(fade,4))
+		if cam.is_position_behind(fx.at):continue
+		if fx.kind in ["heavy","hit","throw","grab","out","desk","bin","break","slam","rail","bonk","boost","blast"]:
+			var r=(95 if fx.kind in ["heavy","out","blast","desk","break","slam"] else 60)*(1-pow(fade,4))
 			for j in 11:
 				var dir=Vector2.RIGHT.rotated(j*TAU/11+fx.index)
 				var end=at+dir*r*(1.2 if j%2 else 0.88)
@@ -140,7 +148,7 @@ func _draw():
 				_star(at,51*fade,PINK,9,0.14)
 				_star(at,42*fade,SUN,8)
 				_star(at,36*fade,Color.WHITE,4,-0.27)
-			var words={"heavy":"POW!","out":"OUT!","throw":"WHOOSH!"}
+			var words={"bin":"入桶！","slam":"砰！","rail":"咣！","bonk":"撞击！","desk":"散架！","blast":"嘭！","boost":"强化！","break":"破防！","heavy":"POW!","out":"OUT!","throw":"WHOOSH!"}
 			if words.has(fx.kind):
 				draw_set_transform(at+Vector2(22,-45-82*t),-0.16,Vector2.ONE*clampf(fade*4,0.1,1))
 				_label(words[fx.kind],Vector2.ZERO,38 if fx.kind!="throw" else 25,PINK if fx.kind=="out" else SUN,8)
